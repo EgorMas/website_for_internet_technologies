@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Вкусно и запятая — Описание блюда</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+    <div class="logo">
+        <img src="images/logo.png" alt="Логотип Вкусно и запятая">
+        <div class="logo-text">Вкусно<span> и запятая</span></div>
+    </div>
+    <nav>
+        <ul>
+            <li><a href="index.html">Главная</a></li>
+            <li><a href="info.html">Информация</a></li>
+        </ul>
+    </nav>
+    <div class="header-actions">
+        <div id="user-box"></div>
+        <a href="cart.html" class="btn-cart">
+            Корзина <span id="cart-badge" class="cart-badge">0</span>
+        </a>
+    </div>
+</header>
+
+<div class="container reveal">
+    <h2 class="section-title">Описание блюда</h2>
+
+    <div class="product-card">
+        <div class="product-image">
+            <img id="p-image" src="" alt="">
+        </div>
+
+        <div class="product-info">
+            <h1 id="p-title"></h1>
+
+            <p class="lead" id="p-description"></p>
+
+            <div class="price-block">
+                <span id="p-price"></span>
+                <small id="p-unit"></small>
+            </div>
+
+            <div class="composition">
+                <h3>Состав:</h3>
+                <ul id="p-composition"></ul>
+            </div>
+
+            <div class="nutrition">
+                <h3>Пищевая ценность:</h3>
+                <ul id="p-nutrition"></ul>
+            </div>
+
+            <div class="cart-action-wrapper">
+                <div class="qty-control">
+                    <button type="button" class="qty-btn" id="qty-minus">-</button>
+                    <input type="text" id="qty-input" value="1" readonly>
+                    <button type="button" class="qty-btn" id="qty-plus">+</button>
+                </div>
+                <button class="btn btn-cart-add" data-add-to-cart="" id="btn-add-cart">
+                    Добавить в корзину
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<footer>
+    <div class="footer-contacts">
+        <p><b>Адрес:</b> <span id="f-address"></span></p>
+        <p><b>Телефон:</b> <span id="f-phone"></span></p>
+        <p><b>Email:</b> <span id="f-email"></span></p>
+        <p><b>Режим работы:</b> <span id="f-hours"></span></p>
+    </div>
+    <p id="f-name"></p>
+    <p>2026. Все права наверное защищены.</p>
+</footer>
+
+<script src="data.js" charset="UTF-8"></script>
+<script src="product.js" charset="UTF-8"></script>
+<script src="js/app.js" charset="UTF-8"></script>
+<script src="js/cart.js" charset="UTF-8"></script>
+<script src="js/animations.js" charset="UTF-8"></script>
+</body>
+</html>

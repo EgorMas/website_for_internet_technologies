@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Вкусно и запятая — Профиль</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+    <div class="logo">
+        <img src="images/logo.png" alt="Логотип Вкусно и запятая">
+        <div class="logo-text">Вкусно<span> и запятая</span></div>
+    </div>
+    <nav>
+        <ul>
+            <li><a href="index.html">Главная</a></li>
+            <li><a href="info.html">Информация</a></li>
+        </ul>
+    </nav>
+    <div class="header-actions">
+        <div id="user-box"></div>
+        <a href="cart.html" class="btn-cart">
+            Корзина <span id="cart-badge" class="cart-badge">0</span>
+        </a>
+    </div>
+</header>
+
+<div class="container">
+    <h2 class="section-title">Ваш профиль</h2>
+
+    <div class="auth-wrapper">
+        <h3 style="margin-bottom: 15px; color: #2c3e50;">Личные данные</h3>
+        <p style="margin-bottom: 5px;"><b>Имя:</b> <span id="profile-name"></span></p>
+        <p style="margin-bottom: 25px;"><b>Email:</b> <span id="profile-email"></span></p>
+
+        <button class="btn btn-logout-profile" onclick="App.logout()">Выйти из аккаунта</button>
+        <button class="btn btn-danger" onclick="Profile.deleteAccount()">Удалить аккаунт</button>
+    </div>
+</div>
+
+<footer>
+    <div class="footer-contacts">
+        <p><b>Адрес:</b> <span id="f-address"></span></p>
+        <p><b>Телефон:</b> <span id="f-phone"></span></p>
+        <p><b>Email:</b> <span id="f-email"></span></p>
+        <p><b>Режим работы:</b> <span id="f-hours"></span></p>
+    </div>
+    <p id="f-name"></p>
+    <p>2026. Все права наверное защищены.</p>
+</footer>
+
+<div id="delete-modal" class="modal">
+    <div class="modal-content">
+        <h3>Удаление аккаунта</h3>
+        <p>Вы точно хотите удалить аккаунт? Все ваши данные и заказы будут стерты. Это действие необратимо.</p>
+        <div class="modal-actions">
+            <button class="btn btn-cancel" onclick="Profile.closeModal()">Отмена</button>
+            <button class="btn btn-danger" onclick="Profile.confirmDelete()">Удалить</button>
+        </div>
+    </div>
+</div>
+
+<script src="data.js" charset="UTF-8"></script>
+<script src="js/app.js" charset="UTF-8"></script>
+<script src="js/profile.js" charset="UTF-8"></script>
+<script src="js/cart.js" charset="UTF-8"></script>
+<script src="js/animations.js" charset="UTF-8"></script>
+</body>
+</html>

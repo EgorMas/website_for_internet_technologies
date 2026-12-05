@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Вкусно и запятая — Вход и регистрация</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+    <div class="logo">
+        <img src="images/logo.png" alt="Логотип Вкусно и запятая">
+        <div class="logo-text">Вкусно<span> и запятая</span></div>
+    </div>
+    <nav>
+        <ul>
+            <li><a href="index.html">Главная</a></li>
+            <li><a href="info.html">Информация</a></li>
+        </ul>
+    </nav>
+    <div class="header-actions">
+        <div id="user-box"></div>
+        <a href="cart.html" class="btn-cart">
+            Корзина <span id="cart-badge" class="cart-badge">0</span>
+        </a>
+    </div>
+</header>
+
+<div class="container">
+    <h2 class="section-title">Личный кабинет</h2>
+
+    <div class="auth-wrapper">
+        <div class="auth-tabs" id="auth-tabs">
+            <button class="auth-tab active" data-tab="login">Вход</button>
+            <button class="auth-tab" data-tab="register">Регистрация</button>
+        </div>
+
+        <div class="auth-panel active" id="panel-login">
+            <form id="form-login">
+                <label>Email
+                    <input type="email" name="email" required>
+                </label>
+                <label>Пароль
+                    <input type="password" name="password" required>
+                </label>
+                <p class="form-error" id="login-error"></p>
+                <button type="submit" class="btn">Войти</button>
+            </form>
+        </div>
+
+        <div class="auth-panel" id="panel-register">
+            <form id="form-register">
+                <label>Имя
+                    <input type="text" name="name" required>
+                </label>
+                <label>Email
+                    <input type="email" name="email" required>
+                </label>
+                <label>Пароль
+                    <input type="password" name="password" required>
+                </label>
+                <label>Повторите пароль
+                    <input type="password" name="password_confirm" required>
+                </label>
+                <p class="form-error" id="reg-error"></p>
+                <button type="submit" class="btn">Зарегистрироваться</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<footer>
+    <div class="footer-contacts">
+        <p><b>Адрес:</b> <span id="f-address"></span></p>
+        <p><b>Телефон:</b> <span id="f-phone"></span></p>
+        <p><b>Email:</b> <span id="f-email"></span></p>
+        <p><b>Режим работы:</b> <span id="f-hours"></span></p>
+    </div>
+    <p id="f-name"></p>
+    <p>2026. Все права наверное защищены.</p>
+</footer>
+
+<script src="data.js" charset="UTF-8"></script>
+<script src="js/app.js" charset="UTF-8"></script>
+<script src="js/auth.js" charset="UTF-8"></script>
+<script src="js/cart.js" charset="UTF-8"></script>
+<script src="js/animations.js" charset="UTF-8"></script>
+</body>
+</html>
