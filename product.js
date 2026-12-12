@@ -44,6 +44,11 @@ if (!product) {
     document.getElementById("p-price").textContent = product.priceLabel;
     document.getElementById("p-unit").textContent = " / " + product.unit;
 
+    const pTime = document.getElementById("p-time");
+    const pRating = document.getElementById("p-rating");
+    if (pTime) pTime.textContent = product.time + " мин";
+    if (pRating) pRating.textContent = "★ " + product.rating;
+
     const list = document.getElementById("p-composition");
     if (list && product.composition) {
         list.innerHTML = "";

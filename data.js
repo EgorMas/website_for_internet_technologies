@@ -10,6 +10,8 @@ const products = {
         unit: "порция 350 мл",
         time: 20,
         rating: 4.8,
+        prepTime: "20 мин",
+        userRating: 4.8,
         composition: [
             "Говяжья лопатка — 80 г",
             "Свёкла столовая — 60 г",
@@ -33,6 +35,8 @@ const products = {
         unit: "порция 350 мл",
         time: 15,
         rating: 4.7,
+        prepTime: "15 мин",
+        userRating: 4.7,
         composition: [
             "Куриный бульон — 300 мл",
             "Капуста квашеная — 70 г",
@@ -55,6 +59,8 @@ const products = {
         unit: "порция 250 г",
         time: 10,
         rating: 4.6,
+        prepTime: "10 мин",
+        userRating: 4.6,
         composition: [
             "Крупа гречневая — 150 г",
             "Вода питьевая",
@@ -75,6 +81,8 @@ const products = {
         unit: "1 блин (≈ 70 г)",
         time: 5,
         rating: 4.9,
+        prepTime: "5 мин",
+        userRating: 4.9,
         composition: [
             "Мука пшеничная в/с — 40 г",
             "Молоко 3,2% — 80 мл",
@@ -96,6 +104,8 @@ const products = {
         unit: "300 мл",
         time: 5,
         rating: 4.7,
+        prepTime: "5 мин",
+        userRating: 4.7,
         composition: [
             "Вишня — 40 г",
             "Смородина чёрная — 30 г",
@@ -118,6 +128,8 @@ const products = {
         unit: "0,5 л",
         time: 3,
         rating: 4.5,
+        prepTime: "3 мин",
+        userRating: 4.5,
         composition: [
             "Хлеб ржаной — 80 г",
             "Сахар — 20 г",
@@ -139,6 +151,8 @@ const products = {
         unit: "порция 250 г",
         time: 15,
         rating: 4.9,
+        prepTime: "15 мин",
+        userRating: 4.9,
         composition: [
             "Тесто пельменное — 120 г",
             "Фарш говяжий — 60 г",
@@ -160,6 +174,8 @@ const products = {
         unit: "порция 350 мл",
         time: 20,
         rating: 4.9,
+        prepTime: "20 мин",
+        userRating: 4.9,
         composition: [
             "Креветки — 100 г",
             "Кокосовое молоко — 150 мл",
@@ -182,6 +198,8 @@ const products = {
         unit: "порция (4 шт)",
         time: 10,
         rating: 4.6,
+        prepTime: "10 мин",
+        userRating: 4.6,
         composition: [
             "Рисовая бумага — 40 г",
             "Креветки — 60 г",
@@ -202,6 +220,8 @@ const products = {
         unit: "порция 300 г",
         time: 20,
         rating: 4.8,
+        prepTime: "20 мин",
+        userRating: 4.8,
         composition: [
             "Куриное филе — 150 г",
             "Арахис — 30 г",
@@ -223,6 +243,8 @@ const products = {
         unit: "порция 220 г",
         time: 10,
         rating: 4.8,
+        prepTime: "10 мин",
+        userRating: 4.8,
         composition: [
             "Салат романо — 100 г",
             "Куриное филе — 80 г",
@@ -244,6 +266,8 @@ const products = {
         unit: "30 см",
         time: 20,
         rating: 4.9,
+        prepTime: "20 мин",
+        userRating: 4.9,
         composition: [
             "Тесто — 200 г",
             "Томатный соус — 80 г",
@@ -265,6 +289,8 @@ const products = {
         unit: "24 шт",
         time: 25,
         rating: 5.0,
+        prepTime: "25 мин",
+        userRating: 5.0,
         composition: [
             "Рис — 250 г",
             "Лосось — 100 г",
@@ -286,6 +312,8 @@ const products = {
         unit: "порция 500 мл",
         time: 25,
         rating: 4.9,
+        prepTime: "25 мин",
+        userRating: 4.9,
         composition: [
             "Лапша — 100 г",
             "Свинина — 80 г",
@@ -308,6 +336,8 @@ const products = {
         unit: "порция (5 шт)",
         time: 15,
         rating: 4.7,
+        prepTime: "15 мин",
+        userRating: 4.7,
         composition: [
             "Креветки — 100 г",
             "Кляр",
@@ -324,6 +354,11 @@ const restaurant = {
     email: "its_not_my_email@mail.ru",
     address: "г. Санкт-Петербург, Невский пр-т, д. 28",
     workHours: "Ежедневно с 10:00 до 22:00",
+    openHour: 10,
+    closeHour: 22,
     slogan: "Вкусно и запятая. Точка!",
     coordinates: { lat: 59.935863, lng: 30.325884 }
 };
+
+
+const dishOfTheDay = "ramen";

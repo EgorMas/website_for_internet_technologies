@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Вкусно и запятая — Профиль</title>
+    <link rel="icon" type="image/png" href="images/logo.png">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -30,13 +31,37 @@
 <div class="container">
     <h2 class="section-title">Ваш профиль</h2>
 
-    <div class="auth-wrapper">
+    <div class="auth-wrapper" style="margin-bottom: 30px;">
         <h3 style="margin-bottom: 15px; color: #2c3e50;">Личные данные</h3>
         <p style="margin-bottom: 5px;"><b>Имя:</b> <span id="profile-name"></span></p>
         <p style="margin-bottom: 25px;"><b>Email:</b> <span id="profile-email"></span></p>
 
         <button class="btn btn-logout-profile" onclick="App.logout()">Выйти из аккаунта</button>
         <button class="btn btn-danger" onclick="Profile.deleteAccount()">Удалить аккаунт</button>
+    </div>
+
+    <div class="auth-wrapper" style="margin-bottom: 30px;">
+        <h3 style="margin-bottom: 15px; color: #2c3e50;">Смена пароля</h3>
+        <form id="form-change-password">
+            <label>Старый пароль
+                <input type="password" name="old_password" required>
+            </label>
+            <label>Новый пароль
+                <input type="password" name="new_password" required>
+            </label>
+            <label>Повторите новый пароль
+                <input type="password" name="new_password_confirm" required>
+            </label>
+            <p class="form-error" id="password-error"></p>
+            <button type="submit" class="btn">Сменить пароль</button>
+        </form>
+    </div>
+
+    <div class="auth-wrapper">
+        <h3 style="margin-bottom: 15px; color: #2c3e50;">Мои заказы</h3>
+        <div id="orders-list">
+            <p style="text-align: center; color: #888;">Заказов пока нет.</p>
+        </div>
     </div>
 </div>
 
@@ -58,6 +83,16 @@
         <div class="modal-actions">
             <button class="btn btn-cancel" onclick="Profile.closeModal()">Отмена</button>
             <button class="btn btn-danger" onclick="Profile.confirmDelete()">Удалить</button>
+        </div>
+    </div>
+</div>
+
+<div id="order-modal" class="modal">
+    <div class="modal-content">
+        <h3 id="order-modal-title">Заказ №</h3>
+        <div id="order-modal-body" style="text-align: left; margin-bottom: 20px; line-height: 1.8;"></div>
+        <div class="modal-actions">
+            <button class="btn btn-cancel" onclick="Profile.closeOrderModal()">Закрыть</button>
         </div>
     </div>
 </div>
