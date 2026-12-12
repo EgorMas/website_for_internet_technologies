@@ -2,12 +2,47 @@ from flask import Flask, request, jsonify, session, send_from_directory
 from werkzeug.security import generate_password_hash, check_password_hash
 import sqlite3
 import os
+import re
+from dotenv import load_dotenv
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
+load_dotenv()
 app = Flask(__name__, static_folder=None)
-app.secret_key = 'super-secret-key-vkusno-i-zapyataya'
+app.secret_key = os.environ.get('SECRET_KEY')
+if not app.secret_key:
+    raise RuntimeError('Не задана переменная окружения SECRET_KEY')
 
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE='Lax',
+    SESSION_COOKIE_SECURE=False,
+)
+
+
+def load_prices(path):
+    with open(path, encoding='utf-8') as f:
+        text = f.read()
+
+    m = re.search(r'const\s+products\s*=\s*\{(.*?)\n\};', text, re.S)
+    if not m:
+        raise RuntimeError('Не найден блок products в data.js')
+    body = m.group(1)
+
+    prices = {}
+    for item in re.finditer(r'\n\s*(\w+)\s*:\s*\{(.*?)\n\s*\}', body, re.S):
+        key, chunk = item.group(1), item.group(2)
+        pm = re.search(r'\bprice\s*:\s*([\d.]+)', chunk)
+        if not pm:
+            raise RuntimeError(f'У блюда {key} нет price')
+        prices[key] = float(pm.group(1))
+
+    if not prices:
+        raise RuntimeError('Не удалось извлечь цены из data.js')
+    return prices
+
+
+PRODUCT_PRICES = load_prices(os.path.join(BASE_DIR, 'data.js'))
 DB = os.path.join(BASE_DIR, 'db.sqlite3')
 
 
@@ -32,13 +67,82 @@ def init_db():
                 address TEXT NOT NULL,
                 phone TEXT NOT NULL,
                 total REAL NOT NULL,
+                comment TEXT NOT NULL DEFAULT '',
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (user_id) REFERENCES users(id)
+            );
+            CREATE TABLE IF NOT EXISTS order_items (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                order_id INTEGER NOT NULL,
+                product_id TEXT NOT NULL,
+                qty INTEGER NOT NULL,
+                price REAL NOT NULL,
+                FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
+            );
+            CREATE TABLE IF NOT EXISTS cart_items (
+                user_id INTEGER NOT NULL,
+                product_id TEXT NOT NULL,
+                qty INTEGER NOT NULL,
+                PRIMARY KEY (user_id, product_id),
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
             );
         ''')
 
 
 init_db()
+
+
+def migrate_db():
+    with db() as conn:
+        cols = {row[1] for row in conn.execute('PRAGMA table_info(orders)')}
+        if 'comment' not in cols:
+            conn.execute("ALTER TABLE orders ADD COLUMN comment TEXT NOT NULL DEFAULT ''")
+
+
+migrate_db()
+
+
+def get_session_user():
+    uid = session.get('user_id')
+    if not uid:
+        return None
+    with db() as conn:
+        user = conn.execute('SELECT id, name, email FROM users WHERE id = ?', (uid,)).fetchone()
+    if not user:
+        session.clear()
+        return None
+    return user
+
+
+EMAIL_RE = re.compile(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$')
+
+
+def validate_email(email):
+    if not isinstance(email, str) or not EMAIL_RE.match(email):
+        return 'Некорректный email'
+    return None
+
+
+def validate_password(password):
+    if not isinstance(password, str):
+        return 'Некорректный пароль'
+    if password != password.strip():
+        return 'Пароль не должен начинаться или заканчиваться пробелом'
+    if len(password) < 6:
+        return 'Пароль минимум 6 символов'
+    if password.strip() == '':
+        return 'Пароль не может состоять только из пробелов'
+    return None
+
+
+def validate_phone(phone):
+    if not isinstance(phone, str):
+        return 'Некорректный телефон'
+    if not re.fullmatch(r'[\d\s\+\-\(\)]{6,20}', phone):
+        return 'Телефон должен содержать только цифры и символы + - ( )'
+    if sum(ch.isdigit() for ch in phone) < 6:
+        return 'Телефон должен содержать минимум 6 цифр'
+    return None
 
 
 @app.post('/api/register')
@@ -50,21 +154,24 @@ def register():
 
     if len(name) < 2:
         return jsonify(error='Введите имя (минимум 2 символа)'), 400
-    if '@' not in email or '.' not in email:
-        return jsonify(error='Некорректный email'), 400
-    if len(password) < 4:
-        return jsonify(error='Пароль минимум 4 символа'), 400
 
-    with db() as conn:
-        exists = conn.execute('SELECT id FROM users WHERE email = ?', (email,)).fetchone()
-        if exists:
-            return jsonify(error='Пользователь с таким email уже зарегистрирован'), 409
+    err = validate_email(email)
+    if err:
+        return jsonify(error=err), 400
 
-        cur = conn.execute(
-            'INSERT INTO users (name, email, password) VALUES (?, ?, ?)',
-            (name, email, generate_password_hash(password))
-        )
-        uid = cur.lastrowid
+    err = validate_password(password)
+    if err:
+        return jsonify(error=err), 400
+
+    try:
+        with db() as conn:
+            cur = conn.execute(
+                'INSERT INTO users (name, email, password) VALUES (?, ?, ?)',
+                (name, email, generate_password_hash(password))
+            )
+            uid = cur.lastrowid
+    except sqlite3.IntegrityError:
+        return jsonify(error='Пользователь с таким email уже зарегистрирован'), 409
 
     session['user_id'] = uid
     session['user_name'] = name
@@ -78,11 +185,12 @@ def login():
     email = (data.get('email') or '').strip().lower()
     password = data.get('password') or ''
 
+    err = validate_email(email)
+    if err:
+        return jsonify(error='Неверный email или пароль'), 401
+
     with db() as conn:
-        user = conn.execute(
-            'SELECT id, name, email, password FROM users WHERE email = ?',
-            (email,)
-        ).fetchone()
+        user = conn.execute('SELECT id, name, email, password FROM users WHERE email = ?', (email,)).fetchone()
 
     if not user or not check_password_hash(user['password'], password):
         return jsonify(error='Неверный email или пароль'), 401
@@ -90,22 +198,15 @@ def login():
     session['user_id'] = user['id']
     session['user_name'] = user['name']
     session['user_email'] = user['email']
-    return jsonify(ok=True, user={
-        'id': user['id'],
-        'name': user['name'],
-        'email': user['email']
-    })
+    return jsonify(ok=True, user={'id': user['id'], 'name': user['name'], 'email': user['email']})
 
 
 @app.get('/api/me')
 def me():
-    if 'user_id' not in session:
+    user = get_session_user()
+    if not user:
         return jsonify(user=None)
-    return jsonify(user={
-        'id': session['user_id'],
-        'name': session['user_name'],
-        'email': session['user_email']
-    })
+    return jsonify(user={'id': user['id'], 'name': user['name'], 'email': user['email']})
 
 
 @app.post('/api/logout')
@@ -116,12 +217,13 @@ def logout():
 
 @app.post('/api/delete_account')
 def delete_account():
-    if 'user_id' not in session:
+    user = get_session_user()
+    if not user:
         return jsonify(error='Требуется авторизация'), 401
 
-    user_id = session['user_id']
-
+    user_id = user['id']
     with db() as conn:
+        conn.execute('DELETE FROM order_items WHERE order_id IN (SELECT id FROM orders WHERE user_id = ?)', (user_id,))
         conn.execute('DELETE FROM orders WHERE user_id = ?', (user_id,))
         conn.execute('DELETE FROM users WHERE id = ?', (user_id,))
 
@@ -129,36 +231,133 @@ def delete_account():
     return jsonify(ok=True)
 
 
+@app.get('/api/cart')
+def get_cart():
+    user = get_session_user()
+    if not user:
+        return jsonify(cart=[])
+
+    with db() as conn:
+        rows = conn.execute('SELECT product_id, qty FROM cart_items WHERE user_id = ?', (user['id'],)).fetchall()
+
+    cart = []
+    for row in rows:
+        pid = row['product_id']
+        if pid in PRODUCT_PRICES:
+            cart.append({'id': pid, 'qty': row['qty']})
+    return jsonify(cart=cart)
+
+
+@app.post('/api/cart')
+def update_cart():
+    user = get_session_user()
+    if not user:
+        return jsonify(error='Требуется авторизация'), 401
+
+    data = request.get_json(silent=True) or {}
+    pid = data.get('id')
+    qty = data.get('qty')
+
+    if pid not in PRODUCT_PRICES:
+        return jsonify(error='Неизвестное блюдо'), 400
+    if not isinstance(qty, int) or qty < 0:
+        return jsonify(error='Некорректное количество'), 400
+
+    with db() as conn:
+        if qty == 0:
+            conn.execute('DELETE FROM cart_items WHERE user_id = ? AND product_id = ?', (user['id'], pid))
+        else:
+            conn.execute(
+                'INSERT INTO cart_items (user_id, product_id, qty) VALUES (?, ?, ?) ON CONFLICT(user_id, product_id) DO UPDATE SET qty = excluded.qty',
+                (user['id'], pid, qty)
+            )
+    return jsonify(ok=True)
+
+
+@app.post('/api/cart/clear')
+def clear_cart():
+    user = get_session_user()
+    if not user:
+        return jsonify(error='Требуется авторизация'), 401
+
+    with db() as conn:
+        conn.execute('DELETE FROM cart_items WHERE user_id = ?', (user['id'],))
+    return jsonify(ok=True)
+
+
 @app.post('/api/order')
 def order():
-    if 'user_id' not in session:
+    user = get_session_user()
+    if not user:
         return jsonify(error='Требуется авторизация'), 401
 
     data = request.get_json(silent=True) or {}
     address = (data.get('address') or '').strip()
     phone = (data.get('phone') or '').strip()
+    comment = (data.get('comment') or '').strip()
+    raw_items = data.get('items')
+    print("ПРИШЛО НА СЕРВЕР:", raw_items)
 
-    try:
-        total = float(data.get('total') or 0)
-    except (TypeError, ValueError):
-        total = 0
+    if len(address) < 5:
+        return jsonify(error='Заполните корректно адрес'), 400
 
-    if len(address) < 5 or len(phone) < 6 or total <= 0:
-        return jsonify(error='Заполните корректно адрес, телефон и корзину'), 400
+    err = validate_phone(phone)
+    if err:
+        return jsonify(error=err), 400
+
+    if len(comment) > 1000:
+        return jsonify(error='Комментарий слишком длинный (максимум 1000 символов)'), 400
+
+    if not isinstance(raw_items, list) or not raw_items:
+        return jsonify(error='Корзина пуста или передана неверно'), 400
+
+    items = []
+    for entry in raw_items:
+        if not isinstance(entry, dict):
+            return jsonify(error='Некорректный формат позиции'), 400
+
+        pid = entry.get('id')
+        if not isinstance(pid, str) or pid not in PRODUCT_PRICES:
+            return jsonify(error=f'Неизвестное блюдо: {pid!r}'), 400
+
+        try:
+            qty = int(entry.get('qty'))
+        except (TypeError, ValueError):
+            return jsonify(error='Некорректное количество'), 400
+
+        if qty <= 0 or qty > 999:
+            return jsonify(error='Некорректное количество'), 400
+
+        items.append((pid, qty, PRODUCT_PRICES[pid]))
+
+    total = sum(price * qty for _, qty, price in items)
 
     with db() as conn:
         cur = conn.execute(
-            'INSERT INTO orders (user_id, address, phone, total) VALUES (?, ?, ?, ?)',
-            (session['user_id'], address, phone, total)
+            'INSERT INTO orders (user_id, address, phone, total, comment) VALUES (?, ?, ?, ?, ?)',
+            (user['id'], address, phone, total, comment)
         )
         oid = cur.lastrowid
 
-    return jsonify(ok=True, order_id=oid)
+        conn.executemany(
+            'INSERT INTO order_items (order_id, product_id, qty, price) VALUES (?, ?, ?, ?)',
+            [(oid, pid, qty, price) for pid, qty, price in items]
+        )
+
+        conn.execute('DELETE FROM cart_items WHERE user_id = ?', (user['id'],))
+
+    return jsonify(ok=True, order_id=oid, total=total)
 
 
 @app.route('/')
 def index():
     return send_from_directory(BASE_DIR, 'index.html')
+
+
+ALLOWED_STATIC_DIRS = {'images', 'js'}
+ALLOWED_STATIC_EXTS = {'.html', '.css', '.js', '.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.ico', '.woff',
+                       '.woff2'}
+ALLOWED_ROOT_FILES = {'data.js', 'product.js'}
 
 
 @app.route('/<path:filename>')
@@ -167,14 +366,33 @@ def static_files(filename):
         return 'Not found', 404
 
     full = os.path.normpath(os.path.join(BASE_DIR, filename))
-    if not full.startswith(BASE_DIR):
+    if os.path.commonpath([BASE_DIR, full]) != BASE_DIR:
         return 'Not found', 404
 
-    if os.path.isfile(full):
-        return send_from_directory(BASE_DIR, filename)
+    if not os.path.isfile(full):
+        return 'Not found', 404
 
-    return 'Not found', 404
+    rel = os.path.relpath(full, BASE_DIR).replace('\\', '/')
+    parts = rel.split('/')
+    top = parts[0] if len(parts) > 1 else ''
+    ext = os.path.splitext(rel)[1].lower()
+
+    allowed = False
+    if top in ALLOWED_STATIC_DIRS and ext in ALLOWED_STATIC_EXTS:
+        allowed = True
+    elif len(parts) == 1 and rel in ALLOWED_ROOT_FILES:
+        allowed = True
+    elif len(parts) == 1 and ext in {'.html', '.css'} and rel not in {'app.py', 'db.sqlite3', 'requirements.txt'}:
+        allowed = True
+
+    if not allowed:
+        return 'Not found', 404
+
+    resp = send_from_directory(BASE_DIR, rel)
+    resp.headers['Cache-Control'] = 'no-store'
+    return resp
 
 
 if __name__ == '__main__':
-    app.run(debug=True, port=8000)
+    debug = os.environ.get('FLASK_DEBUG') == '1'
+    app.run(debug=debug, port=8000)

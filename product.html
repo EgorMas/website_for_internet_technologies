@@ -30,7 +30,9 @@
 <div class="container reveal">
     <h2 class="section-title">Описание блюда</h2>
 
-    <div class="product-card">
+    <div id="p-error" class="no-results" hidden></div>
+
+    <div class="product-card" id="p-card" hidden>
         <div class="product-image">
             <img id="p-image" src="" alt="">
         </div>
@@ -71,7 +73,7 @@
 
 <footer>
     <div class="footer-contacts">
-        <p><b>Адрес:</b> <span id="f-address"></span></p>
+        <p><b>Адрес:</b> <span id="f-address">г. Санкт-Петербург, ул. Невский проспект, д. 28</span></p>
         <p><b>Телефон:</b> <span id="f-phone"></span></p>
         <p><b>Email:</b> <span id="f-email"></span></p>
         <p><b>Режим работы:</b> <span id="f-hours"></span></p>

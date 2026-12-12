@@ -1,8 +1,38 @@
 const params = new URLSearchParams(window.location.search);
 const id = params.get("id");
-const product = products[id] || products.borsch;
+const product = id && Object.prototype.hasOwnProperty.call(products, id)
+    ? products[id]
+    : null;
 
-if (product) {
+const card = document.getElementById("p-card");
+const errorBox = document.getElementById("p-error");
+const btnAdd = document.getElementById("btn-add-cart");
+
+function showNotFound() {
+    document.title = "Блюдо не найдено — Вкусно и запятая";
+
+    if (card) card.hidden = true;
+
+    if (errorBox) {
+        errorBox.hidden = false;
+        errorBox.textContent = id
+            ? `Блюда с идентификатором «${id}» нет в меню.`
+            : "Блюдо не выбрано. Вернитесь в меню и выберите блюдо.";
+    }
+
+    if (btnAdd) {
+        btnAdd.disabled = true;
+        btnAdd.textContent = "Блюдо недоступно";
+        delete btnAdd.dataset.addToCart;
+    }
+}
+
+if (!product) {
+    showNotFound();
+} else {
+    if (card) card.hidden = false;
+    if (errorBox) errorBox.hidden = true;
+
     document.title = product.title + " — Вкусно и запятая";
 
     const img = document.getElementById("p-image");
@@ -36,8 +66,11 @@ if (product) {
         `;
     }
 
-    const btnAdd = document.getElementById("btn-add-cart");
-    if (btnAdd) btnAdd.dataset.addToCart = id || "borsch";
+    if (btnAdd) {
+        btnAdd.dataset.addToCart = id;
+        btnAdd.disabled = false;
+        btnAdd.textContent = "Добавить в корзину";
+    }
 
     const qtyInput = document.getElementById("qty-input");
     const btnMinus = document.getElementById("qty-minus");
