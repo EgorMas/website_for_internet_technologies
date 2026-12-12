@@ -2,6 +2,8 @@ const Animations = {
     _cardNavBound: false,
 
     init() {
+        document.documentElement.classList.add('js');
+
         this.initScrollReveal();
         this.initCardNavigation();
     },
@@ -14,6 +16,7 @@ const Animations = {
             entries.forEach(entry => {
                 if (entry.isIntersecting) {
                     entry.target.classList.add('reveal--visible');
+                    entry.target.style.transform = 'none';
                     observer.unobserve(entry.target);
                 }
             });
@@ -29,6 +32,11 @@ const Animations = {
         document.addEventListener('click', e => {
             const card = e.target.closest('.gallery-item');
             if (!card) return;
+
+            if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button === 1) {
+                return;
+            }
+
             const href = card.getAttribute('href');
             if (!href) return;
 

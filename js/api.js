@@ -5,10 +5,29 @@ const Api = {
 
     initMap() {
         const el = document.getElementById('map');
-        if (!el || typeof L === 'undefined') return;
+        const fallback = document.getElementById('map-fallback');
+        if (!el) return;
 
-        const lat = 59.9358;
-        const lng = 30.3259;
+        if (typeof restaurant === 'undefined' || !restaurant.coordinates) {
+            if (fallback) {
+                fallback.hidden = false;
+                fallback.textContent = 'Адрес: ' + ((typeof restaurant !== 'undefined' && restaurant.address) || 'уточняется');
+            }
+            el.hidden = true;
+            return;
+        }
+
+        if (typeof L === 'undefined') {
+            if (fallback) {
+                fallback.hidden = false;
+                fallback.textContent = 'Адрес: ' + restaurant.address;
+            }
+            el.hidden = true;
+            return;
+        }
+
+        const lat = restaurant.coordinates.lat;
+        const lng = restaurant.coordinates.lng;
 
         const map = L.map(el, {
             zoomControl: true,
@@ -29,8 +48,10 @@ const Api = {
 
         L.marker([lat, lng], { icon })
             .addTo(map)
-            .bindPopup('Вкусно и запятая — Невский проспект, д. 28')
+            .bindPopup(`${restaurant.name} — ${restaurant.address}`)
             .openPopup();
+
+        setTimeout(() => map.invalidateSize(), 100);
     }
 };
 

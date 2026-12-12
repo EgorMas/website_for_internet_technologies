@@ -1,7 +1,16 @@
 const Auth = {
-    init() {
+    async init() {
+        if (!App.userReady) {
+            await new Promise(resolve => {
+                const t = setInterval(() => {
+                    if (App.userReady) { clearInterval(t); resolve(); }
+                }, 50);
+            });
+        }
+
         if (App.user) {
-            window.location.href = 'profile.html';
+            const returnTo = sessionStorage.getItem('returnTo');
+            window.location.href = returnTo || 'profile.html';
             return;
         }
 
@@ -36,13 +45,23 @@ const Auth = {
             showToast(error.textContent, 'error');
             return;
         }
-        if (!/^\S+@\S+\.\S+$/.test(email)) {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
             error.textContent = 'Некорректный email';
             showToast(error.textContent, 'error');
             return;
         }
-        if (password.length < 4) {
-            error.textContent = 'Пароль минимум 4 символа';
+        if (password !== password.trim()) {
+            error.textContent = 'Пароль не должен начинаться или заканчиваться пробелом';
+            showToast(error.textContent, 'error');
+            return;
+        }
+        if (password.length < 6) {
+            error.textContent = 'Пароль минимум 6 символов';
+            showToast(error.textContent, 'error');
+            return;
+        }
+        if (password.trim() === '') {
+            error.textContent = 'Пароль не может состоять только из пробелов';
             showToast(error.textContent, 'error');
             return;
         }
@@ -69,8 +88,13 @@ const Auth = {
 
             error.textContent = '';
             App.setUser(data.user);
+            await this.restoreGuestCart();
+
+            const returnTo = sessionStorage.getItem('returnTo') || 'profile.html';
+            sessionStorage.removeItem('returnTo');
+
             showToast(`Добро пожаловать, ${data.user.name}!`, 'success');
-            setTimeout(() => { window.location.href = 'profile.html'; }, 800);
+            setTimeout(() => { window.location.href = returnTo; }, 800);
         } catch (err) {
             error.textContent = 'Ошибка соединения с сервером';
             showToast(error.textContent, 'error');
@@ -82,6 +106,12 @@ const Auth = {
         const email = e.target.email.value.trim().toLowerCase();
         const password = e.target.password.value;
         const error = document.getElementById('login-error');
+
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+            error.textContent = 'Некорректный email';
+            showToast(error.textContent, 'error');
+            return;
+        }
 
         try {
             const res = await fetch('/api/login', {
@@ -100,15 +130,48 @@ const Auth = {
 
             error.textContent = '';
             App.setUser(data.user);
+            await this.restoreGuestCart();
+
+            const returnTo = sessionStorage.getItem('returnTo') || 'profile.html';
+            sessionStorage.removeItem('returnTo');
+
             showToast(`С возвращением, ${data.user.name}!`, 'success');
-            setTimeout(() => { window.location.href = 'profile.html'; }, 800);
+            setTimeout(() => { window.location.href = returnTo; }, 800);
         } catch (err) {
             error.textContent = 'Ошибка соединения с сервером';
             showToast(error.textContent, 'error');
+        }
+    },
+
+    async restoreGuestCart() {
+        const raw = sessionStorage.getItem('guestCart');
+        if (!raw) return;
+
+        let items;
+        try {
+            items = JSON.parse(raw);
+        } catch (e) {
+            items = [];
+        }
+        sessionStorage.removeItem('guestCart');
+
+        if (!Array.isArray(items) || items.length === 0) return;
+
+        for (const item of items) {
+            try {
+                await fetch('/api/cart', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({ id: item.id, qty: item.qty })
+                });
+            } catch (err) {
+
+            }
         }
     }
 };
 
 document.addEventListener('DOMContentLoaded', () => {
-    setTimeout(() => Auth.init(), 100);
+    Auth.init();
 });

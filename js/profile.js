@@ -1,6 +1,12 @@
 const Profile = {
     async init() {
-        await this.loadUser();
+        if (!App.userReady) {
+            await new Promise(resolve => {
+                const t = setInterval(() => {
+                    if (App.userReady) { clearInterval(t); resolve(); }
+                }, 50);
+            });
+        }
 
         if (!App.user) {
             window.location.href = 'auth.html';
@@ -11,17 +17,6 @@ const Profile = {
         const emailEl = document.getElementById('profile-email');
         if (nameEl) nameEl.textContent = App.user.name;
         if (emailEl) emailEl.textContent = App.user.email;
-    },
-
-    async loadUser() {
-        try {
-            const res = await fetch('/api/me', { credentials: 'same-origin' });
-            const data = await res.json();
-            App.user = data.user || null;
-            App.renderUserBlock();
-        } catch (err) {
-            App.user = null;
-        }
     },
 
     deleteAccount() {
@@ -59,5 +54,5 @@ const Profile = {
 };
 
 document.addEventListener('DOMContentLoaded', () => {
-    setTimeout(() => Profile.init(), 100);
+    Profile.init();
 });

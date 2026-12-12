@@ -7,7 +7,8 @@ const App = {
     observer: null,
 
     async init() {
-        this.user = JSON.parse(localStorage.getItem('user') || 'null');
+        this.user = null;
+        this.userReady = false;
         this.renderUserBlock();
 
         await this.loadUser();
@@ -23,10 +24,15 @@ const App = {
     async loadUser() {
         try {
             const res = await fetch('/api/me', { credentials: 'same-origin' });
+            if (!res.ok) {
+                return;
+            }
             const data = await res.json();
             this.setUser(data.user || null);
         } catch (err) {
-            this.setUser(null);
+            return;
+        } finally {
+            this.userReady = true;
         }
     },
 
@@ -41,9 +47,19 @@ const App = {
     },
 
     async logout() {
+        let ok = false;
         try {
-            await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' });
-        } catch (err) {}
+            const res = await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' });
+            ok = res.ok;
+        } catch (err) {
+            ok = false;
+        }
+
+        if (!ok) {
+            showToast('Не удалось выйти: нет связи с сервером. Попробуйте ещё позже.', 'error');
+            return;
+        }
+
         this.setUser(null);
         Cart.clear();
         showToast('Вы вышли из аккаунта', 'info');
@@ -75,10 +91,16 @@ const App = {
             link.addEventListener('click', e => {
                 const id = link.getAttribute('href').slice(1);
                 const el = document.getElementById(id);
-                if (el) {
-                    e.preventDefault();
-                    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }
+                if (!el) return;
+
+                e.preventDefault();
+
+                const header = document.querySelector('header');
+                const offset = header ? header.getBoundingClientRect().height : 0;
+
+                const top = el.getBoundingClientRect().top + window.scrollY - offset;
+
+                window.scrollTo({ top, behavior: 'smooth' });
             });
         });
     },
@@ -191,12 +213,32 @@ const App = {
 
         if (!searchInput || !cuisineFilter || !categoryFilter || !kcalMinInput || !kcalMaxInput) return;
 
-        const applyFilters = () => {
+                const applyFilters = () => {
             const query = searchInput.value.trim().toLowerCase();
             const cuisine = cuisineFilter.value;
             const category = categoryFilter.value;
-            const kcalMin = parseInt(kcalMinInput.value) || 0;
-            const kcalMax = parseInt(kcalMaxInput.value) || Infinity;
+
+            const parseKcalBound = (raw, fallback) => {
+                const v = String(raw).trim();
+                if (v === '') return fallback;
+                const n = parseInt(v, 10);
+                return Number.isNaN(n) ? fallback : n;
+            };
+
+            const kcalMin = parseKcalBound(kcalMinInput.value, 0);
+            const kcalMax = parseKcalBound(kcalMaxInput.value, Infinity);
+
+            if (kcalMin > kcalMax) {
+                this.filteredProducts = [];
+                this.renderGallery(true);
+                const gallery = document.getElementById('gallery');
+                if (gallery) {
+                    gallery.innerHTML =
+                        '<p class="no-results">Минимум калорий больше максимума — несуществующий диапазон.</p>';
+                }
+                this.hideLoader();
+                return;
+            }
 
             this.filteredProducts = this.allProducts.filter(p => {
                 const matchesQuery = !query || p.title.toLowerCase().includes(query);
@@ -209,7 +251,6 @@ const App = {
 
             this.renderGallery(true);
         };
-
         const debounce = (fn, delay) => {
             let t;
             return () => { clearTimeout(t); t = setTimeout(fn, delay); };
