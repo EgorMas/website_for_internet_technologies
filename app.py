@@ -3,7 +3,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 import sqlite3
 import os
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from dotenv import load_dotenv
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -19,6 +19,7 @@ app.config.update(
     SESSION_COOKIE_SAMESITE='Lax',
     SESSION_COOKIE_SECURE=False,
 )
+
 
 def load_prices(path):
     with open(path, encoding='utf-8') as f:
@@ -41,6 +42,7 @@ def load_prices(path):
         raise RuntimeError('Не удалось извлечь цены из data.js')
     return prices
 
+
 def load_working_hours(path):
     with open(path, encoding='utf-8') as f:
         text = f.read()
@@ -53,14 +55,17 @@ def load_working_hours(path):
             return int(oh.group(1)), int(ch.group(1))
     return 10, 22
 
+
 PRODUCT_PRICES = load_prices(os.path.join(BASE_DIR, 'data.js'))
 OPEN_HOUR, CLOSE_HOUR = load_working_hours(os.path.join(BASE_DIR, 'data.js'))
 DB = os.path.join(BASE_DIR, 'db.sqlite3')
+
 
 def db():
     conn = sqlite3.connect(DB)
     conn.row_factory = sqlite3.Row
     return conn
+
 
 def init_db():
     with db() as conn:
@@ -97,9 +102,17 @@ def init_db():
                 PRIMARY KEY (user_id, product_id),
                 FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
             );
+            CREATE TABLE IF NOT EXISTS login_attempts (
+                email TEXT PRIMARY KEY,
+                attempts INTEGER NOT NULL DEFAULT 0,
+                blocked_until TIMESTAMP,
+                last_attempt TIMESTAMP
+            );
         ''')
 
+
 init_db()
+
 
 def migrate_db():
     with db() as conn:
@@ -109,7 +122,9 @@ def migrate_db():
         if 'status' not in cols:
             conn.execute("ALTER TABLE orders ADD COLUMN status TEXT NOT NULL DEFAULT 'accepted'")
 
+
 migrate_db()
+
 
 def get_session_user():
     uid = session.get('user_id')
@@ -122,12 +137,15 @@ def get_session_user():
         return None
     return user
 
+
 EMAIL_RE = re.compile(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$')
+
 
 def validate_email(email):
     if not isinstance(email, str) or not EMAIL_RE.match(email):
         return 'Некорректный email'
     return None
+
 
 def validate_password(password):
     if not isinstance(password, str):
@@ -140,6 +158,7 @@ def validate_password(password):
         return 'Пароль не может состоять только из пробелов'
     return None
 
+
 def validate_phone(phone):
     if not isinstance(phone, str):
         return 'Некорректный телефон'
@@ -148,6 +167,7 @@ def validate_phone(phone):
     if sum(ch.isdigit() for ch in phone) < 6:
         return 'Телефон должен содержать минимум 6 цифр'
     return None
+
 
 @app.post('/api/register')
 def register():
@@ -182,6 +202,7 @@ def register():
     session['user_email'] = email
     return jsonify(ok=True, user={'id': uid, 'name': name, 'email': email})
 
+
 @app.post('/api/login')
 def login():
     data = request.get_json(silent=True) or {}
@@ -192,16 +213,51 @@ def login():
     if err:
         return jsonify(error='Неверный email или пароль'), 401
 
+    now = datetime.now()
+    with db() as conn:
+        row = conn.execute('SELECT attempts, blocked_until FROM login_attempts WHERE email = ?', (email,)).fetchone()
+
+        if row:
+            if row['blocked_until']:
+                blocked = datetime.fromisoformat(row['blocked_until'])
+                if now < blocked:
+                    return jsonify(
+                        error=f'Слишком много попыток. Повторите через {int((blocked - now).total_seconds() / 60) + 1} мин.'), 429
+                else:
+                    conn.execute('DELETE FROM login_attempts WHERE email = ?', (email,))
+                    row = None
+
     with db() as conn:
         user = conn.execute('SELECT id, name, email, password FROM users WHERE email = ?', (email,)).fetchone()
 
     if not user or not check_password_hash(user['password'], password):
+        with db() as conn:
+            row = conn.execute('SELECT attempts FROM login_attempts WHERE email = ?', (email,)).fetchone()
+            attempts = (row['attempts'] if row else 0) + 1
+
+            if attempts >= 5:
+                blocked_until = (now + timedelta(minutes=15)).isoformat()
+                conn.execute(
+                    'INSERT INTO login_attempts (email, attempts, blocked_until) VALUES (?, ?, ?) '
+                    'ON CONFLICT(email) DO UPDATE SET attempts = excluded.attempts, blocked_until = excluded.blocked_until',
+                    (email, attempts, blocked_until)
+                )
+            else:
+                conn.execute(
+                    'INSERT INTO login_attempts (email, attempts) VALUES (?, ?) '
+                    'ON CONFLICT(email) DO UPDATE SET attempts = excluded.attempts',
+                    (email, attempts)
+                )
         return jsonify(error='Неверный email или пароль'), 401
+
+    with db() as conn:
+        conn.execute('DELETE FROM login_attempts WHERE email = ?', (email,))
 
     session['user_id'] = user['id']
     session['user_name'] = user['name']
     session['user_email'] = user['email']
     return jsonify(ok=True, user={'id': user['id'], 'name': user['name'], 'email': user['email']})
+
 
 @app.get('/api/me')
 def me():
@@ -210,10 +266,12 @@ def me():
         return jsonify(user=None)
     return jsonify(user={'id': user['id'], 'name': user['name'], 'email': user['email']})
 
+
 @app.post('/api/logout')
 def logout():
     session.clear()
     return jsonify(ok=True)
+
 
 @app.post('/api/delete_account')
 def delete_account():
@@ -229,6 +287,7 @@ def delete_account():
 
     session.clear()
     return jsonify(ok=True)
+
 
 @app.post('/api/change_password')
 def change_password():
@@ -265,6 +324,7 @@ def change_password():
 
     return jsonify(ok=True)
 
+
 @app.get('/api/cart')
 def get_cart():
     user = get_session_user()
@@ -280,6 +340,7 @@ def get_cart():
         if pid in PRODUCT_PRICES:
             cart.append({'id': pid, 'qty': row['qty']})
     return jsonify(cart=cart)
+
 
 @app.post('/api/cart')
 def update_cart():
@@ -306,6 +367,7 @@ def update_cart():
             )
     return jsonify(ok=True)
 
+
 @app.post('/api/cart/clear')
 def clear_cart():
     user = get_session_user()
@@ -315,6 +377,7 @@ def clear_cart():
     with db() as conn:
         conn.execute('DELETE FROM cart_items WHERE user_id = ?', (user['id'],))
     return jsonify(ok=True)
+
 
 @app.post('/api/order')
 def order():
@@ -382,6 +445,7 @@ def order():
 
     return jsonify(ok=True, order_id=oid, total=total, status='accepted')
 
+
 @app.get('/api/orders')
 def get_orders():
     user = get_session_user()
@@ -406,6 +470,7 @@ def get_orders():
             'created_at': row['created_at']
         })
     return jsonify(orders=orders)
+
 
 @app.get('/api/orders/<int:oid>')
 def get_order(oid):
@@ -446,13 +511,17 @@ def get_order(oid):
         'items': order_items
     })
 
+
 @app.route('/')
 def index():
     return send_from_directory(BASE_DIR, 'index.html')
 
+
 ALLOWED_STATIC_DIRS = {'images', 'js'}
-ALLOWED_STATIC_EXTS = {'.html', '.css', '.js', '.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.ico', '.woff', '.woff2'}
+ALLOWED_STATIC_EXTS = {'.html', '.css', '.js', '.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.ico', '.woff',
+                       '.woff2'}
 ALLOWED_ROOT_FILES = {'data.js', 'product.js'}
+
 
 @app.route('/<path:filename>')
 def static_files(filename):
@@ -485,6 +554,7 @@ def static_files(filename):
     resp = send_from_directory(BASE_DIR, rel)
     resp.headers['Cache-Control'] = 'no-store'
     return resp
+
 
 if __name__ == '__main__':
     debug = os.environ.get('FLASK_DEBUG') == '1'
