@@ -203,26 +203,30 @@ const Cart = {
     },
 
     initAddButtons() {
-        document.querySelectorAll('[data-add-to-cart]').forEach(btn => {
-            btn.addEventListener('click', e => {
-                e.preventDefault();
-                const id = btn.dataset.addToCart;
-                if (!id) return;
-                if (!Object.prototype.hasOwnProperty.call(products, id)) {
-                    showToast('Такого блюда нет в меню', 'error');
-                    return;
-                }
-                if (!App.userReady) {
-                    showToast('Проверяем вход, подождите...', 'info');
-                    return;
-                }
+        if (this._addButtonsBound) return;
+        this._addButtonsBound = true;
 
-                const qtyInput = document.getElementById('qty-input');
-                let qty = 1;
-                if (qtyInput) qty = parseInt(qtyInput.value) || 1;
+        document.addEventListener('click', e => {
+            const btn = e.target.closest('[data-add-to-cart]');
+            if (!btn) return;
+            e.preventDefault();
 
-                this.add(id, qty);
-            });
+            const id = btn.dataset.addToCart;
+            if (!id) return;
+            if (!Object.prototype.hasOwnProperty.call(products, id)) {
+                showToast('Такого блюда нет в меню', 'error');
+                return;
+            }
+            if (!App.userReady) {
+                showToast('Проверяем вход, подождите...', 'info');
+                return;
+            }
+
+            const qtyInput = document.getElementById('qty-input');
+            let qty = 1;
+            if (qtyInput) qty = parseInt(qtyInput.value) || 1;
+
+            this.add(id, qty);
         });
     },
 

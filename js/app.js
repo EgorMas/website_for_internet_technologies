@@ -19,6 +19,7 @@ const App = {
         this.initMenuFilters();
         this.initInfiniteScroll();
         this.renderGallery(true);
+        this.renderRandomMeal();
     },
 
     async loadUser() {
@@ -153,6 +154,7 @@ const App = {
                 <div class="caption">
                     ${product.title}
                     <span class="price-tag">${product.priceLabel} / ${product.unit}</span>
+                    <span class="meta-tag">${product.time} мин · ★ ${product.rating}</span>
                 </div>
             `;
             fragment.appendChild(a);
@@ -204,6 +206,34 @@ const App = {
         if (loader) loader.style.display = 'none';
     },
 
+    renderRandomMeal() {
+        const container = document.getElementById('random-meal-container');
+        if (!container || !this.allProducts.length) return;
+
+        let id = (typeof dishOfTheDay !== 'undefined') ? dishOfTheDay : null;
+        
+        if (!id || !Object.prototype.hasOwnProperty.call(products, id)) {
+            id = this.allProducts[0].id;
+        }
+        
+        const product = products[id];
+
+        container.innerHTML = `
+            <div class="random-meal">
+                <img src="${product.image}" alt="${product.title}" class="random-meal__img">
+                <div class="random-meal__info">
+                    <h3 class="random-meal__title">
+                        <a href="product.html?id=${id}" class="random-meal__link">${product.title}</a>
+                    </h3>
+                    <p class="random-meal__meta">${product.description}</p>
+                    <p class="random-meal__meta"><b>${product.priceLabel}</b> / ${product.unit}</p>
+                    <p class="random-meal__meta">${product.time} мин · ★ ${product.rating}</p>
+                    <button class="btn btn-cart-add" data-add-to-cart="${id}" style="margin-top: 10px;">Добавить в корзину</button>
+                </div>
+            </div>
+        `;
+    },
+
     initMenuFilters() {
         const searchInput = document.getElementById('search-input');
         const cuisineFilter = document.getElementById('cuisine-filter');
@@ -213,7 +243,7 @@ const App = {
 
         if (!searchInput || !cuisineFilter || !categoryFilter || !kcalMinInput || !kcalMaxInput) return;
 
-                const applyFilters = () => {
+        const applyFilters = () => {
             const query = searchInput.value.trim().toLowerCase();
             const cuisine = cuisineFilter.value;
             const category = categoryFilter.value;
