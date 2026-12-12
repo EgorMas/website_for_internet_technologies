@@ -166,7 +166,7 @@ const Auth = {
                     body: JSON.stringify({ id: item.id, qty: item.qty })
                 });
             } catch (err) {
-
+                // молча пропускаем, чтобы не блокировать переход
             }
         }
     }
